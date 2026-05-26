@@ -29,7 +29,7 @@ function App() {
   }, [t.accent]);
 
   const screens = {
-    dashboard: <DashboardScreen />,
+    dashboard: <DashboardScreen onNavigate={setScreen} />,
     publishers: <PublishersScreen />,
     widgets: <WidgetsScreen />,
     preview: <WidgetPreviewScreen />,
@@ -59,6 +59,7 @@ function App() {
         </div>
       </main>
 
+      <ToastContainer />
       <TweaksPanel>
         <TweakSection label="Jump to screen" />
         <TweakSelect label="Screen" value={screen} onChange={setScreen}

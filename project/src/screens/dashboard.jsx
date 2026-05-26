@@ -1,7 +1,43 @@
 // Lukstream — Dashboard screen
 
-function DashboardScreen() {
+function DashboardScreen({ onNavigate }) {
   const m = LUK.metrics;
+  const [chartTab, setChartTab] = useState('clicks');
+
+  const chartData = {
+    impressions: { series: LUK.timeseries.impressions, color: '#C8541C', label: 'Impressions', format: undefined },
+    clicks: { series: LUK.timeseries.clicks, color: '#7A1F1F', label: 'Clicks', format: undefined },
+    conversions: { series: LUK.timeseries.conversions, color: '#2F7D4F', label: 'Conversions', format: undefined },
+    revenue: { series: LUK.timeseries.revenue, color: '#C9A14A', label: 'Revenue', format: fmt.inrK },
+  };
+  const chart = chartData[chartTab];
+
+  const chartSummary = {
+    impressions: [
+      { label: 'Total impr.', value: fmt.k(m.impressions.total), delta: m.impressions.delta },
+      { label: 'Viewability', value: m.viewable.rate + '%', delta: m.viewable.delta },
+      { label: 'Peak day', value: 'May 18', delta: '38.4k impr.', tone: 'neutral' },
+      { label: 'Avg / day', value: fmt.k(Math.round(m.impressions.total / 30)), delta: '+18.4%' },
+    ],
+    clicks: [
+      { label: 'Total clicks', value: fmt.k(m.clicks.total), delta: '+22.8%' },
+      { label: 'Avg CTR', value: m.ctr.v.toFixed(2) + '%', delta: '+0.3pp' },
+      { label: 'Peak day', value: 'May 18', delta: '3,840 clicks', tone: 'neutral' },
+      { label: 'Conversion lift', value: '+0.4pp', delta: 'vs prev period', tone: 'neutral' },
+    ],
+    conversions: [
+      { label: 'Total conv.', value: fmt.k(m.conversions.total), delta: m.conversions.delta },
+      { label: 'CV rate', value: m.cvRate.v.toFixed(2) + '%', delta: m.cvRate.delta },
+      { label: 'Approved', value: '1,118', delta: '87.1% rate', tone: 'neutral' },
+      { label: 'Pending', value: '124', delta: '+6 today', tone: 'neutral' },
+    ],
+    revenue: [
+      { label: 'Total revenue', value: fmt.inrK(m.revenue.total), delta: m.revenue.delta },
+      { label: 'Avg commission', value: '₹143', delta: '+12%' },
+      { label: 'Top stream', value: 'Onam 2026', delta: '₹31,420', tone: 'neutral' },
+      { label: 'Est. payout', value: '₹54.8k', delta: 'Next: Jun 1', tone: 'neutral' },
+    ],
+  };
 
   return (
     <Page
@@ -9,7 +45,7 @@ function DashboardScreen() {
       subtitle="Here's how Lukstream is performing across all publishers, sellers, and streams."
       actions={[
         <Button key="exp" variant="ghost" icon={Icon.download}>Export</Button>,
-        <Button key="new" variant="primary" icon={Icon.plus}>New stream</Button>,
+        <Button key="new" variant="primary" icon={Icon.plus} onClick={() => toast('Creating a new stream…', 'success')}>New stream</Button>,
       ]}
     >
       {/* Hero strip */}
@@ -59,18 +95,19 @@ function DashboardScreen() {
       <div className="lk-grid-2-1">
         <Card title="Performance" subtitle="Last 30 days" actions={
           <div style={{ display: 'flex', gap: 4 }}>
-            <Button size="sm" variant="ghost">Impressions</Button>
-            <Button size="sm" variant="secondary">Clicks</Button>
-            <Button size="sm" variant="ghost">Conversions</Button>
-            <Button size="sm" variant="ghost">Revenue</Button>
+            {['impressions', 'clicks', 'conversions', 'revenue'].map(k => (
+              <Button key={k} size="sm" variant={chartTab === k ? 'primary' : 'ghost'}
+                onClick={() => setChartTab(k)}>
+                {k.charAt(0).toUpperCase() + k.slice(1)}
+              </Button>
+            ))}
           </div>
         }>
-          <AreaChart series={LUK.timeseries.clicks} height={240} color="#C8541C" />
+          <AreaChart series={chart.series} height={240} color={chart.color} format={chart.format} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
-            <SummaryStat label="Total clicks" value={fmt.k(m.clicks.total)} delta="+22.8%" />
-            <SummaryStat label="Avg CTR" value={m.ctr.v.toFixed(2) + '%'} delta="+0.3pp" />
-            <SummaryStat label="Peak day" value="May 18" delta="3,840 clicks" tone="neutral" />
-            <SummaryStat label="Conversion lift" value="+0.4pp" delta="vs prev period" tone="neutral" />
+            {(chartSummary[chartTab] || []).map((s, i) => (
+              <SummaryStat key={i} label={s.label} value={s.value} delta={s.delta} tone={s.tone} />
+            ))}
           </div>
         </Card>
 
@@ -91,7 +128,7 @@ function DashboardScreen() {
       {/* Top streams + top publishers */}
       <div className="lk-grid-2">
         <Card title="Top streams" subtitle="By 30-day revenue"
-          actions={<a className="lk-section-h-link">View all <span>{Icon.caretRight}</span></a>}>
+          actions={<a className="lk-section-h-link" onClick={() => { onNavigate && onNavigate('streams'); toast('Navigating to Streams…') }}>View all <span>{Icon.caretRight}</span></a>}>
           <div>
             {LUK.streams.slice(0, 6).map((s) => (
               <BarRow key={s.id} label={s.name} sub={`${s.products} products · ${s.conversions} conversions`}
@@ -102,7 +139,7 @@ function DashboardScreen() {
         </Card>
 
         <Card title="Top publishers" subtitle="By 30-day revenue"
-          actions={<a className="lk-section-h-link">View all <span>{Icon.caretRight}</span></a>}>
+          actions={<a className="lk-section-h-link" onClick={() => { onNavigate && onNavigate('publishers'); toast('Navigating to Publishers…') }}>View all <span>{Icon.caretRight}</span></a>}>
           <div>
             {[...LUK.publishers].sort((a, b) => b.revenue - a.revenue).slice(0, 6).map((p) => (
               <BarRow key={p.id} label={p.name} sub={`${p.domain} · ${p.region}`}
@@ -116,7 +153,7 @@ function DashboardScreen() {
       {/* Top URLs + Recent conversions */}
       <Card title="Top page URLs" subtitle="Where your widgets are earning"
         padded={false}
-        actions={<a className="lk-section-h-link">All URLs <span>{Icon.caretRight}</span></a>}>
+        actions={<a className="lk-section-h-link" onClick={() => { onNavigate && onNavigate('analytics'); toast('Navigating to Analytics…') }}>All URLs <span>{Icon.caretRight}</span></a>}>
         <Table
           columns={[
             { header: 'Page URL', render: (r) => (
@@ -140,7 +177,7 @@ function DashboardScreen() {
       {/* Recent conversions + Health */}
       <div className="lk-grid-2-1">
         <Card title="Recent conversions" padded={false}
-          actions={<a className="lk-section-h-link">All conversions <span>{Icon.caretRight}</span></a>}>
+          actions={<a className="lk-section-h-link" onClick={() => { onNavigate && onNavigate('conversions'); toast('Navigating to Conversions…') }}>All conversions <span>{Icon.caretRight}</span></a>}>
           <Table
             dense
             columns={[
@@ -166,7 +203,7 @@ function DashboardScreen() {
         </Card>
 
         <Card title="Needs attention" subtitle="7 active issues"
-          actions={<a className="lk-section-h-link">Health <span>{Icon.caretRight}</span></a>}>
+          actions={<a className="lk-section-h-link" onClick={() => { onNavigate && onNavigate('health'); toast('Navigating to Health…') }}>Health <span>{Icon.caretRight}</span></a>}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {LUK.health.slice(0, 5).map((h) => (
               <div key={h.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>

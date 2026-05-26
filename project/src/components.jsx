@@ -467,9 +467,104 @@ function shade(hex, amt) {
   return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
+// ---------- Modal ----------
+
+function Modal({ open, onClose, title, children, size, footer }) {
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handler = (e) => { if (e.key === 'Escape') onClose && onClose(); };
+    document.addEventListener('keydown', handler);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener('keydown', handler);
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="lk-modal-mask" onClick={onClose}>
+      <div className={`lk-modal${size ? ' lk-modal--' + size : ''}`} onClick={(e) => e.stopPropagation()}>
+        <div className="lk-modal-head">
+          <h2 className="lk-modal-title">{title}</h2>
+          <IconBtn onClick={onClose} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12" /></svg>} />
+        </div>
+        <div className="lk-modal-body">{children}</div>
+        {footer && <div className="lk-modal-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ---------- ActionMenu ----------
+
+function ActionMenu({ items, trigger }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+  return (
+    <div ref={ref} style={{ position: 'relative', display: 'inline-flex' }}>
+      <div onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>
+        {trigger || <IconBtn icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>} />}
+      </div>
+      {open && (
+        <div className="lk-action-menu">
+          {items.map((item, i) => {
+            if (item === '---') return <div key={i} className="lk-action-menu-divider" />;
+            return (
+              <button key={i}
+                className={`lk-action-menu-item${item.danger ? ' lk-action-menu-item--danger' : ''}`}
+                onClick={(e) => { e.stopPropagation(); setOpen(false); item.onClick && item.onClick(); }}>
+                {item.icon && <span>{item.icon}</span>}
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Toast ----------
+
+function ToastContainer() {
+  const [toasts, setToasts] = useState([]);
+  useEffect(() => {
+    window._toastFn = (msg, tone) => {
+      const id = Date.now() + Math.random();
+      setToasts(prev => [...prev, { id, msg, tone }]);
+      setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3200);
+    };
+    return () => { window._toastFn = null; };
+  }, []);
+  if (toasts.length === 0) return null;
+  return (
+    <div className="lk-toasts">
+      {toasts.map(t => (
+        <div key={t.id} className={`lk-toast${t.tone ? ' lk-toast--' + t.tone : ''}`}>
+          {t.tone === 'success' && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M4 12l5 5L20 6" /></svg>}
+          {t.tone === 'danger' && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /></svg>}
+          {t.msg}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function toast(msg, tone) {
+  if (window._toastFn) window._toastFn(msg, tone);
+}
+
 // expose
 Object.assign(window, {
   Page, Card, Badge, StatusBadge, Button, IconBtn, Field, Input, Select, Toggle,
   Tabs, Metric, Spark, AreaChart, BarRow, Table, FilterChip, DateRange, SearchInput,
   Avatar, EmptyState, Drawer, Icon, fmt, ProductImage, LookTile, shade,
+  Modal, ActionMenu, ToastContainer, toast,
 });

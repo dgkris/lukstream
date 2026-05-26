@@ -2,11 +2,46 @@
 
 function PublishersScreen() {
   const [search, setSearch] = useState('');
+  const [region, setRegion] = useState('all');
   const [filter, setFilter] = useState('all');
-  const rows = LUK.publishers.filter(p =>
-    (filter === 'all' || (filter === 'active' && p.status === 'Active') || (filter === 'paused' && p.status !== 'Active'))
-    && (!search || p.name.toLowerCase().includes(search.toLowerCase()))
-  );
+  const [publishers, setPublishers] = useState(LUK.publishers);
+  const [showInvite, setShowInvite] = useState(false);
+  const [selected, setSelected] = useState(null);
+
+  // Invite form state
+  const [form, setForm] = useState({ name: '', slug: '', website: '', domains: '', contactName: '', contactEmail: '', status: 'Active', region: 'IN', revShare: 30 });
+
+  const setF = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const handleNameChange = (v) => {
+    setF('name', v);
+    setF('slug', v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+  };
+
+  const rows = publishers.filter(p => {
+    const statusMatch = filter === 'all' || (filter === 'active' && p.status === 'Active') || (filter === 'paused' && p.status !== 'Active');
+    const searchMatch = !search || p.name.toLowerCase().includes(search.toLowerCase()) || p.domain.toLowerCase().includes(search.toLowerCase());
+    const regionMatch = region === 'all' || p.region.startsWith(region);
+    return statusMatch && searchMatch && regionMatch;
+  });
+
+  const handleSave = () => {
+    const newPub = {
+      id: 'pub-' + Date.now(),
+      name: form.name,
+      slug: form.slug,
+      domain: form.website.replace(/^https?:\/\//, ''),
+      region: form.region,
+      status: form.status,
+      widgets: 0, streams: 0, impressions: 0, clicks: 0, ctr: 0, conversions: 0, revenue: 0,
+      lastActivity: 'Just now',
+      revShare: Number(form.revShare),
+    };
+    setPublishers(prev => [...prev, newPub]);
+    toast('Publisher created', 'success');
+    setShowInvite(false);
+    setForm({ name: '', slug: '', website: '', domains: '', contactName: '', contactEmail: '', status: 'Active', region: 'IN', revShare: 30 });
+  };
 
   return (
     <Page
@@ -14,21 +49,23 @@ function PublishersScreen() {
       subtitle="Community sites and portals running Lukstream widgets."
       actions={[
         <Button key="exp" variant="ghost" icon={Icon.download}>Export</Button>,
-        <Button key="new" variant="primary" icon={Icon.plus}>Invite publisher</Button>,
+        <Button key="new" variant="primary" icon={Icon.plus} onClick={() => setShowInvite(true)}>Invite publisher</Button>,
       ]}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <Tabs value={filter} onChange={setFilter}
           tabs={[
-            { value: 'all', label: 'All', count: LUK.publishers.length },
-            { value: 'active', label: 'Active', count: LUK.publishers.filter(p => p.status === 'Active').length },
-            { value: 'paused', label: 'Paused', count: LUK.publishers.filter(p => p.status !== 'Active').length },
+            { value: 'all', label: 'All', count: publishers.length },
+            { value: 'active', label: 'Active', count: publishers.filter(p => p.status === 'Active').length },
+            { value: 'paused', label: 'Paused', count: publishers.filter(p => p.status !== 'Active').length },
             { value: 'invited', label: 'Invited', count: 3 },
           ]} />
 
         <div className="lk-filter-bar">
           <SearchInput value={search} onChange={setSearch} placeholder="Search publishers, domains, regions…" />
-          <FilterChip label="Region" value="all" options={[{ value: 'all', label: 'All regions' }, 'US', 'Canada', 'UK', 'India']} onChange={() => {}} />
+          <FilterChip label="Region" value={region}
+            options={[{ value: 'all', label: 'All regions' }, { value: 'US', label: 'US' }, { value: 'CA', label: 'Canada' }, { value: 'UK', label: 'UK' }, { value: 'IN', label: 'India' }]}
+            onChange={setRegion} />
           <FilterChip label="Sort" value="rev" options={[{ value: 'rev', label: 'Revenue' }, { value: 'imp', label: 'Impressions' }, { value: 'name', label: 'Name' }]} onChange={() => {}} />
           <Button variant="ghost" size="sm" icon={Icon.filter}>More filters</Button>
         </div>
@@ -55,15 +92,28 @@ function PublishersScreen() {
               { header: 'Conv.', render: (r) => <span className="lk-num">{r.conversions}</span>, align: 'right' },
               { header: 'Revenue', render: (r) => <span className="lk-num" style={{ fontWeight: 600 }}>{fmt.inrK(r.revenue)}</span>, align: 'right' },
               { header: 'Last activity', render: (r) => <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>{r.lastActivity}</span> },
-              { header: '', render: () => <IconBtn icon={Icon.more} />, width: 40 },
+              { header: '', render: (r) => (
+                <ActionMenu items={[
+                  { label: 'View details', onClick: () => setSelected(r) },
+                  { label: 'Edit', onClick: () => toast('Opening editor for ' + r.name) },
+                  { label: r.status === 'Active' ? 'Pause' : 'Activate', onClick: () => {
+                    setPublishers(prev => prev.map(p => p.id === r.id ? { ...p, status: p.status === 'Active' ? 'Paused' : 'Active' } : p));
+                    toast((r.status === 'Active' ? 'Paused: ' : 'Activated: ') + r.name);
+                  }},
+                  { label: 'Generate embed code', onClick: () => toast('Embed code copied to clipboard', 'success') },
+                  { label: 'View analytics', onClick: () => toast('Loading analytics for ' + r.name) },
+                  '---',
+                  { label: 'Block publisher', danger: true, onClick: () => toast('Publisher blocked: ' + r.name, 'danger') },
+                ]} />
+              ), width: 40 },
             ]}
             rows={rows}
-            onRowClick={() => {}}
+            onRowClick={(r) => setSelected(r)}
           />
         </Card>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px', fontSize: 12.5, color: 'var(--text-muted)' }}>
-          <div>Showing 1–{rows.length} of {LUK.publishers.length} publishers</div>
+          <div>Showing 1–{rows.length} of {publishers.length} publishers</div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <Button variant="ghost" size="sm">‹ Prev</Button>
             <span>Page 1 of 1</span>
@@ -71,17 +121,109 @@ function PublishersScreen() {
           </div>
         </div>
       </div>
+
+      {/* Invite modal */}
+      <Modal open={showInvite} onClose={() => setShowInvite(false)} title="Invite publisher"
+        footer={<>
+          <Button variant="ghost" onClick={() => setShowInvite(false)}>Cancel</Button>
+          <Button variant="primary" onClick={handleSave} disabled={!form.name}>Send invite</Button>
+        </>}>
+        <Field label="Publisher name" required>
+          <Input value={form.name} onChange={handleNameChange} placeholder="Kerala Samajam Dallas" />
+        </Field>
+        <Field label="Slug" hint="Auto-generated from name">
+          <Input value={form.slug} onChange={v => setF('slug', v)} placeholder="kerala-samajam-dallas" />
+        </Field>
+        <Field label="Website URL">
+          <Input value={form.website} onChange={v => setF('website', v)} placeholder="https://ksadallas.org" />
+        </Field>
+        <Field label="Allowed domains" hint="Comma-separated list of domains where widget can embed">
+          <Input value={form.domains} onChange={v => setF('domains', v)} placeholder="ksadallas.org, www.ksadallas.org" />
+        </Field>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <Field label="Contact name">
+            <Input value={form.contactName} onChange={v => setF('contactName', v)} placeholder="Full name" />
+          </Field>
+          <Field label="Contact email">
+            <Input value={form.contactEmail} onChange={v => setF('contactEmail', v)} type="email" placeholder="contact@example.com" />
+          </Field>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <Field label="Status">
+            <Select value={form.status} onChange={v => setF('status', v)}
+              options={[{ value: 'Active', label: 'Active' }, { value: 'Invited', label: 'Invited' }, { value: 'Paused', label: 'Paused' }]} />
+          </Field>
+          <Field label="Default region">
+            <Select value={form.region} onChange={v => setF('region', v)}
+              options={[{ value: 'IN', label: 'India' }, { value: 'IN-KL', label: 'India — Kerala' }, { value: 'US', label: 'United States' }, { value: 'CA', label: 'Canada' }, { value: 'UK', label: 'United Kingdom' }]} />
+          </Field>
+        </div>
+        <Field label="Revenue share %" hint="Publisher's cut of commission earned">
+          <Input value={form.revShare} onChange={v => setF('revShare', v)} type="number" suffix="%" />
+        </Field>
+      </Modal>
+
+      {/* Detail drawer */}
+      <Drawer open={!!selected} onClose={() => setSelected(null)} title={selected?.name || ''} width={560}>
+        {selected && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              <Avatar name={selected.name} size={48} tone="#7A1F1F" />
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>{selected.name}</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>{selected.domain} · {selected.region}</div>
+              </div>
+              <div style={{ marginLeft: 'auto' }}><StatusBadge status={selected.status} /></div>
+            </div>
+            <div className="lk-metric-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+              <Metric label="Revenue" value={fmt.inrK(selected.revenue)} />
+              <Metric label="Conversions" value={fmt.num(selected.conversions)} />
+              <Metric label="CTR" value={selected.ctr.toFixed(1) + '%'} />
+            </div>
+            <Card title="Details">
+              <dl className="lk-detail-list">
+                <dt>Domain</dt><dd><code style={{ fontFamily: 'var(--font-mono)' }}>{selected.domain}</code></dd>
+                <dt>Region</dt><dd>{selected.region}</dd>
+                <dt>Rev share</dt><dd>{selected.revShare}%</dd>
+                <dt>Widgets</dt><dd>{selected.widgets}</dd>
+                <dt>Streams</dt><dd>{selected.streams}</dd>
+                <dt>Last activity</dt><dd>{selected.lastActivity}</dd>
+                <dt>Impressions</dt><dd>{fmt.k(selected.impressions)}</dd>
+                <dt>Clicks</dt><dd>{fmt.k(selected.clicks)}</dd>
+              </dl>
+            </Card>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button variant="secondary" onClick={() => toast('Editing ' + selected.name)}>Edit</Button>
+              <Button variant="ghost" onClick={() => toast('Embed code copied', 'success')}>Copy embed code</Button>
+              <Button variant="ghost" onClick={() => toast('Opening analytics for ' + selected.name)}>Analytics</Button>
+            </div>
+          </div>
+        )}
+      </Drawer>
     </Page>
   );
 }
 
 function WidgetsScreen() {
+  const [showNew, setShowNew] = useState(false);
+  const [layout, setLayout] = useState('Wall');
+  const [theme, setTheme] = useState('Light');
+  const [maxItems, setMaxItems] = useState('8');
+  const [toggles, setToggles] = useState({
+    disclosure: true, celebNames: true, prices: true, whatsapp: true, filterPills: false,
+    clickTracking: true, impressionTracking: true, viewability: true,
+  });
+  const setToggle = (k, v) => setToggles(t => ({ ...t, [k]: v }));
+
+  const [newForm, setNewForm] = useState({ name: '', publisher: '', layout: 'Grid', streams: 4 });
+  const setNF = (k, v) => setNewForm(f => ({ ...f, [k]: v }));
+
   return (
     <Page
       title="Widgets"
       subtitle="Configure embedded widgets for each publisher."
       actions={[
-        <Button key="new" variant="primary" icon={Icon.plus}>New widget</Button>,
+        <Button key="new" variant="primary" icon={Icon.plus} onClick={() => setShowNew(true)}>New widget</Button>,
       ]}
     >
       <div className="lk-grid-2-1">
@@ -101,7 +243,15 @@ function WidgetsScreen() {
                 { header: 'Impressions', render: (r) => <span className="lk-num">{fmt.k(r.impr)}</span>, align: 'right' },
                 { header: 'CTR', render: (r) => <span className="lk-num">{r.ctr}%</span>, align: 'right' },
                 { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-                { header: '', render: () => <IconBtn icon={Icon.more} /> },
+                { header: '', render: (r) => (
+                  <ActionMenu items={[
+                    { label: 'Edit config', onClick: () => toast('Editing widget: ' + r.name) },
+                    { label: 'Copy embed code', onClick: () => toast('Embed code copied', 'success') },
+                    { label: 'View analytics', onClick: () => toast('Analytics for: ' + r.name) },
+                    '---',
+                    { label: r.status === 'Active' ? 'Pause widget' : 'Activate widget', onClick: () => toast((r.status === 'Active' ? 'Paused: ' : 'Activated: ') + r.name) },
+                  ]} />
+                ) },
               ]}
               rows={[
                 { name: 'Onaad Onam Edit', siteKey: 'kerala-samajam-ny-main', publisher: 'Onaad', layout: 'Wall', streams: 8, impr: 142800, ctr: 5.4, status: 'Active' },
@@ -118,7 +268,7 @@ function WidgetsScreen() {
 
         {/* Embed code panel */}
         <Card title="Embed code" subtitle="Onaad Onam Edit"
-          actions={<Button size="sm" icon={Icon.copy}>Copy</Button>}>
+          actions={<Button size="sm" icon={Icon.copy} onClick={() => toast('Embed code copied to clipboard', 'success')}>Copy</Button>}>
           <div className="lk-code">
 {`<div id="celebrity-shop-widget"></div>
 
@@ -159,7 +309,8 @@ function WidgetsScreen() {
       </div>
 
       {/* Config form preview */}
-      <Card title="Widget configuration" subtitle="Onaad Onam Edit · kerala-samajam-ny-main">
+      <Card title="Widget configuration" subtitle="Onaad Onam Edit · kerala-samajam-ny-main"
+        actions={<Button variant="primary" size="sm" onClick={() => toast('Widget configuration saved', 'success')}>Save config</Button>}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <Field label="Widget name" required>
@@ -170,20 +321,22 @@ function WidgetsScreen() {
             </Field>
             <Field label="Layout">
               <div style={{ display: 'flex', gap: 6 }}>
-                {['Grid', 'Carousel', 'Sidebar', 'Wall'].map((l, i) => (
-                  <button key={l} className={`lk-btn lk-btn--sm ${i === 3 ? 'lk-btn--primary' : 'lk-btn--secondary'}`}>{l}</button>
+                {['Grid', 'Carousel', 'Sidebar', 'Wall'].map((l) => (
+                  <button key={l} onClick={() => setLayout(l)}
+                    className={`lk-btn lk-btn--sm ${layout === l ? 'lk-btn--primary' : 'lk-btn--secondary'}`}>{l}</button>
                 ))}
               </div>
             </Field>
             <Field label="Theme">
               <div style={{ display: 'flex', gap: 6 }}>
-                <button className="lk-btn lk-btn--sm lk-btn--primary">Light</button>
-                <button className="lk-btn lk-btn--sm lk-btn--secondary">Dark</button>
-                <button className="lk-btn lk-btn--sm lk-btn--secondary">Auto</button>
+                {['Light', 'Dark', 'Auto'].map((t) => (
+                  <button key={t} onClick={() => setTheme(t)}
+                    className={`lk-btn lk-btn--sm ${theme === t ? 'lk-btn--primary' : 'lk-btn--secondary'}`}>{t}</button>
+                ))}
               </div>
             </Field>
             <Field label="Max items">
-              <Input value="8" type="number" />
+              <Input value={maxItems} onChange={setMaxItems} type="number" />
             </Field>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -192,28 +345,56 @@ function WidgetsScreen() {
                 {['Sai Pallavi Inspired', 'Onam 2026', 'Wedding Guest', 'Ethnicwear', 'Jhumkas', 'Budget'].map(s => (
                   <span key={s} className="lk-chip lk-chip--accent">{s} <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
                 ))}
-                <button className="lk-chip" style={{ cursor: 'pointer' }}>+ Add stream</button>
+                <button className="lk-chip" style={{ cursor: 'pointer' }} onClick={() => toast('Stream picker coming soon')}>+ Add stream</button>
               </div>
             </Field>
             <Field label="Show on widget">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <Toggle checked={true} label="Affiliate disclosure" />
-                <Toggle checked={true} label="Celebrity names" />
-                <Toggle checked={true} label="Prices" />
-                <Toggle checked={true} label="WhatsApp share" />
-                <Toggle checked={false} label="Stream filter pills" />
+                <Toggle checked={toggles.disclosure} onChange={v => setToggle('disclosure', v)} label="Affiliate disclosure" />
+                <Toggle checked={toggles.celebNames} onChange={v => setToggle('celebNames', v)} label="Celebrity names" />
+                <Toggle checked={toggles.prices} onChange={v => setToggle('prices', v)} label="Prices" />
+                <Toggle checked={toggles.whatsapp} onChange={v => setToggle('whatsapp', v)} label="WhatsApp share" />
+                <Toggle checked={toggles.filterPills} onChange={v => setToggle('filterPills', v)} label="Stream filter pills" />
               </div>
             </Field>
             <Field label="Tracking">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <Toggle checked={true} label="Click tracking" />
-                <Toggle checked={true} label="Impression tracking" />
-                <Toggle checked={true} label="Viewability tracking (50%, 1s)" />
+                <Toggle checked={toggles.clickTracking} onChange={v => setToggle('clickTracking', v)} label="Click tracking" />
+                <Toggle checked={toggles.impressionTracking} onChange={v => setToggle('impressionTracking', v)} label="Impression tracking" />
+                <Toggle checked={toggles.viewability} onChange={v => setToggle('viewability', v)} label="Viewability tracking (50%, 1s)" />
               </div>
             </Field>
           </div>
         </div>
       </Card>
+
+      {/* New widget modal */}
+      <Modal open={showNew} onClose={() => setShowNew(false)} title="Create widget"
+        footer={<>
+          <Button variant="ghost" onClick={() => setShowNew(false)}>Cancel</Button>
+          <Button variant="primary" onClick={() => { toast('Widget created', 'success'); setShowNew(false); }}>Create</Button>
+        </>}>
+        <Field label="Widget name" required>
+          <Input value={newForm.name} onChange={v => setNF('name', v)} placeholder="Publisher — Page name" />
+        </Field>
+        <Field label="Publisher">
+          <Select value={newForm.publisher} onChange={v => setNF('publisher', v)}
+            placeholder="Select publisher"
+            options={LUK.publishers.map(p => ({ value: p.id, label: p.name }))} />
+        </Field>
+        <Field label="Layout">
+          <Select value={newForm.layout} onChange={v => setNF('layout', v)}
+            options={['Grid', 'Wall', 'Carousel', 'Sidebar']} />
+        </Field>
+        <Field label="Default streams">
+          <div className="lk-chip-row">
+            {LUK.streams.slice(0, 3).map(s => (
+              <span key={s.id} className="lk-chip lk-chip--accent">{s.name}</span>
+            ))}
+            <button className="lk-chip" style={{ cursor: 'pointer' }} onClick={() => toast('Stream picker coming soon')}>+ Add</button>
+          </div>
+        </Field>
+      </Modal>
     </Page>
   );
 }
@@ -227,7 +408,7 @@ function WidgetPreviewScreen() {
       title="Widget preview"
       subtitle="See exactly how the embedded widget appears on a publisher's page across layouts and states."
       actions={[
-        <Button key="copy" variant="ghost" icon={Icon.copy}>Copy embed</Button>,
+        <Button key="copy" variant="ghost" icon={Icon.copy} onClick={() => toast('Embed code copied', 'success')}>Copy embed</Button>,
         <a key="open" href="Lukstream Demo.html" target="_blank" rel="noopener" className="lk-btn lk-btn--secondary lk-btn--md" style={{ textDecoration: 'none' }}>
           <span className="lk-btn-icon">{Icon.external}</span>
           View on publisher site

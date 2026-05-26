@@ -167,6 +167,32 @@ LUK.metrics = {
   pending: { total: 28, delta: '8 over 48hr' },
 };
 
+LUK.categories = [
+  { id: 'cat-fash', name: 'Fashion', slug: 'fashion', parent: null, children: [
+    { id: 'cat-women', name: 'Women', slug: 'women', parent: 'cat-fash', children: [
+      { id: 'cat-salwar', name: 'Salwar', slug: 'salwar', parent: 'cat-women', children: [] },
+      { id: 'cat-kurti', name: 'Kurti', slug: 'kurti', parent: 'cat-women', children: [] },
+      { id: 'cat-saree', name: 'Saree', slug: 'saree', parent: 'cat-women', children: [] },
+      { id: 'cat-jewelry', name: 'Jewelry', slug: 'jewelry', parent: 'cat-women', children: [] },
+      { id: 'cat-blouse', name: 'Blouse', slug: 'blouse', parent: 'cat-women', children: [] },
+      { id: 'cat-sandals', name: 'Sandals', slug: 'sandals', parent: 'cat-women', children: [] },
+    ]},
+    { id: 'cat-men', name: 'Men', slug: 'men', parent: 'cat-fash', children: [
+      { id: 'cat-shirts', name: 'Shirts', slug: 'shirts', parent: 'cat-men', children: [] },
+      { id: 'cat-shoes', name: 'Shoes', slug: 'shoes', parent: 'cat-men', children: [] },
+      { id: 'cat-watches', name: 'Watches', slug: 'watches', parent: 'cat-men', children: [] },
+    ]},
+    { id: 'cat-kids', name: 'Kids', slug: 'kids', parent: 'cat-fash', children: [
+      { id: 'cat-kids-eth', name: 'Ethnicwear', slug: 'kids-ethnic', parent: 'cat-kids', children: [] },
+    ]},
+  ]},
+  { id: 'cat-fest', name: 'Festival Wear', slug: 'festival-wear', parent: null, children: [] },
+  { id: 'cat-wed', name: 'Wedding Guest', slug: 'wedding-guest', parent: null, children: [] },
+  { id: 'cat-movie', name: 'Movie Looks', slug: 'movie-looks', parent: null, children: [] },
+  { id: 'cat-work', name: 'Workwear', slug: 'workwear', parent: null, children: [] },
+  { id: 'cat-acc', name: 'Accessories', slug: 'accessories', parent: null, children: [] },
+];
+
 LUK.affiliateProviders = [
   { id: 'ap-amz', name: 'Amazon Associates', type: 'Amazon', region: 'IN', status: 'Active', products: 384, clicks: 14820, conversions: 412, lastSync: '12 min ago', health: 'Healthy' },
   { id: 'ap-imp', name: 'Impact', type: 'Network', region: 'Multi', status: 'Active', products: 242, clicks: 9420, conversions: 268, lastSync: '4 min ago', health: 'Healthy' },
