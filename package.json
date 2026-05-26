@@ -1,0 +1,14 @@
+{
+  "name": "lukstream",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["server", "client", "widget"],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client && npm run build -w widget",
+    "start": "npm run start -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.1"
+  }
+}

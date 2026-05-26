@@ -1,0 +1,412 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String    @id @default(cuid())
+  name        String
+  email       String    @unique
+  password    String
+  role        String    @default("ANALYST")
+  status      String    @default("Active")
+  publisherId String?
+  sellerId    String?
+  lastLogin   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  publisher Publisher? @relation(fields: [publisherId], references: [id])
+  seller    Seller?    @relation(fields: [sellerId], references: [id])
+  auditLogs AuditLog[]
+}
+
+model Publisher {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  website      String?
+  contactName  String?
+  contactEmail String?
+  status       String   @default("Active")
+  region       String?
+  locale       String?
+  revShare     Float    @default(30)
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  domains     PublisherDomain[]
+  widgets     WidgetConfig[]
+  streamRules PublisherStreamRule[]
+  users       User[]
+  events      Event[]
+}
+
+model PublisherDomain {
+  id          String  @id @default(cuid())
+  publisherId String
+  domain      String
+  verified    Boolean @default(false)
+
+  publisher Publisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+}
+
+model WidgetConfig {
+  id                  String   @id @default(cuid())
+  name                String
+  siteKey             String   @unique
+  publisherId         String
+  theme               String   @default("light")
+  layout              String   @default("grid")
+  maxItems            Int      @default(8)
+  status              String   @default("Active")
+  showPrices          Boolean  @default(true)
+  showDisclosure      Boolean  @default(true)
+  showCelebNames      Boolean  @default(true)
+  enableFilters       Boolean  @default(false)
+  enableCarousel      Boolean  @default(false)
+  enableWhatsapp      Boolean  @default(true)
+  trackClicks         Boolean  @default(true)
+  trackImpressions    Boolean  @default(true)
+  trackViewability    Boolean  @default(true)
+  customTitle         String?
+  customSubtitle      String?
+  customCss           String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  publisher   Publisher             @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+  streamRules PublisherStreamRule[]
+  events      Event[]
+}
+
+model Seller {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  contactPerson   String?
+  email           String?
+  phone           String?
+  website         String?
+  region          String?
+  status          String   @default("Active")
+  commissionNotes String?
+  paymentNotes    String?
+  autoApproval    Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  products Product[]
+  users    User[]
+}
+
+model Merchant {
+  id         String   @id @default(cuid())
+  name       String
+  slug       String   @unique
+  website    String?
+  providerId String?
+  region     String?
+  status     String   @default("Active")
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  products          Product[]
+  affiliateProvider AffiliateProvider? @relation(fields: [providerId], references: [id])
+}
+
+model AffiliateProvider {
+  id              String    @id @default(cuid())
+  name            String
+  type            String
+  region          String?
+  apiKey          String?
+  apiSecret       String?
+  associateTag    String?
+  subIdParam      String?
+  postbackSecret  String?
+  webhookUrl      String?
+  reportFormat    String?
+  status          String    @default("Active")
+  lastSync        DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  merchants        Merchant[]
+  conversionEvents ConversionEvent[]
+}
+
+model Stream {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  status      String   @default("Active")
+  sortOrder   Int      @default(0)
+  region      String?
+  locale      String?
+  image       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  productStreams   ProductStream[]
+  lookStreams      LookStream[]
+  publisherRules   PublisherStreamRule[]
+  events           Event[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  parentId    String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+  looks    Look[]
+}
+
+model Celebrity {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  profession   String?
+  language     String?
+  region       String?
+  image        String?
+  imageLicense String?
+  instagram    String?
+  notes        String?
+  status       String   @default("Active")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  looks Look[]
+}
+
+model Look {
+  id           String    @id @default(cuid())
+  title        String
+  slug         String    @unique
+  celebrityId  String?
+  categoryId   String?
+  shortDesc    String?
+  fullDesc     String?
+  sourceType   String?
+  sourceName   String?
+  sourceUrl    String?
+  image        String?
+  imageCredit  String?
+  imageLicense String?
+  occasion     String?
+  gender       String?
+  claimLevel   String    @default("Inspired by")
+  status       String    @default("Draft")
+  publishedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  celebrity    Celebrity?    @relation(fields: [celebrityId], references: [id])
+  category     Category?     @relation(fields: [categoryId], references: [id])
+  lookProducts LookProduct[]
+  lookStreams   LookStream[]
+  events       Event[]
+}
+
+model LookProduct {
+  id        String @id @default(cuid())
+  lookId    String
+  productId String
+  sortOrder Int    @default(0)
+
+  look    Look    @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model LookStream {
+  id       String @id @default(cuid())
+  lookId   String
+  streamId String
+
+  look   Look   @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  stream Stream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  title        String
+  slug         String   @unique
+  description  String?
+  brand        String?
+  sellerId     String?
+  merchantId   String?
+  categoryId   String?
+  gender       String?
+  region       String?
+  price        Float?
+  currency     String   @default("INR")
+  availability String   @default("In stock")
+  productUrl   String?
+  affiliateUrl String?
+  approval     String   @default("Pending")
+  status       String   @default("Pending")
+  health       String   @default("Unknown")
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  seller        Seller?              @relation(fields: [sellerId], references: [id])
+  merchant      Merchant?            @relation(fields: [merchantId], references: [id])
+  category      Category?            @relation(fields: [categoryId], references: [id])
+  images        ProductImage[]
+  productStreams ProductStream[]
+  lookProducts  LookProduct[]
+  conversions   ConversionEvent[]
+  healthChecks  ProductHealthCheck[]
+  events        Event[]
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  url       String
+  isPrimary Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model ProductStream {
+  id        String @id @default(cuid())
+  productId String
+  streamId  String
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  stream  Stream  @relation(fields: [streamId], references: [id], onDelete: Cascade)
+}
+
+model PublisherStreamRule {
+  id          String  @id @default(cuid())
+  publisherId String
+  streamId    String
+  widgetId    String?
+  enabled     Boolean @default(true)
+
+  publisher Publisher    @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+  stream    Stream       @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  widget    WidgetConfig? @relation(fields: [widgetId], references: [id])
+}
+
+model TrackingLink {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  productId   String?
+  lookId      String?
+  streamId    String?
+  publisherId String?
+  widgetId    String?
+  clickedAt   DateTime?
+  ipHash      String?
+  userAgent   String?
+  referrer    String?
+  pageUrl     String?
+  createdAt   DateTime  @default(now())
+
+  conversion ConversionEvent?
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  type        String
+  publisherId String?
+  widgetId    String?
+  streamId    String?
+  lookId      String?
+  productId   String?
+  siteKey     String?
+  domain      String?
+  pageUrl     String?
+  referrer    String?
+  visitorId   String?
+  sessionId   String?
+  ipHash      String?
+  userAgent   String?
+  viewportW   Int?
+  viewportH   Int?
+  metadata    String?
+  occurredAt  DateTime @default(now())
+
+  publisher Publisher?    @relation(fields: [publisherId], references: [id])
+  widget    WidgetConfig? @relation(fields: [widgetId], references: [id])
+  stream    Stream?       @relation(fields: [streamId], references: [id])
+  look      Look?         @relation(fields: [lookId], references: [id])
+  product   Product?      @relation(fields: [productId], references: [id])
+}
+
+model ConversionEvent {
+  id               String    @id @default(cuid())
+  providerId       String?
+  providerEventId  String?
+  trackingCode     String?   @unique
+  publisherId      String?
+  widgetId         String?
+  streamId         String?
+  lookId           String?
+  productId        String?
+  sellerId         String?
+  merchantId       String?
+  orderId          String?
+  saleAmount       Float?
+  commissionAmount Float?
+  currency         String    @default("INR")
+  status           String    @default("Pending")
+  rawPayload       String?
+  occurredAt       DateTime?
+  receivedAt       DateTime  @default(now())
+
+  provider     AffiliateProvider? @relation(fields: [providerId], references: [id])
+  trackingLink TrackingLink?      @relation(fields: [trackingCode], references: [code])
+  product      Product?           @relation(fields: [productId], references: [id])
+}
+
+model ProductHealthCheck {
+  id        String   @id @default(cuid())
+  productId String
+  status    String   @default("UNKNOWN")
+  detail    String?
+  checkedAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String?
+  action     String
+  entityType String?
+  entityId   String?
+  before     String?
+  after      String?
+  ipHash     String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+}
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
